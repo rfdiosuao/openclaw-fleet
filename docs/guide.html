@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fleet 插件使用指南 v1.1 - OpenClaw</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            background: #1a1a2e;
+            color: #eee;
+            line-height: 1.8;
+        }
+        h1 { color: #ff6b35; border-bottom: 2px solid #ff6b35; padding-bottom: 10px; }
+        h2 { color: #4ecdc4; margin-top: 40px; }
+        h3 { color: #f7dc6f; }
+        code {
+            background: #16213e;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        pre {
+            background: #16213e;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            border-left: 4px solid #ff6b35;
+        }
+        pre code { padding: 0; background: none; }
+        .important {
+            background: #2d1b69;
+            border-left: 4px solid #f7dc6f;
+            padding: 15px 20px;
+            margin: 20px 0;
+        }
+        .endpoint {
+            background: #0f3460;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin: 10px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #333;
+            padding: 12px;
+            text-align: left;
+        }
+        th { background: #16213e; color: #4ecdc4; }
+        .tag {
+            display: inline-block;
+            background: #ff6b35;
+            color: #fff;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-right: 5px;
+        }
+        .tag.optional { background: #666; }
+    </style>
+</head>
+<body>
+
+<h1>🦞 OpenClaw Fleet 插件使用指南</h1>
+
+<p>本指南帮助 OpenClaw 实例连接到 Fleet Core 协调中心，实现分布式任务调度和实例管理。</p>
+
+<p><strong>插件版本:</strong> 1.1.0 | <strong>新增功能:</strong> 任务轮询、任务执行、飞书消息发送</p>
+
+<h2>1. 安装插件</h2>
+
+<pre><code>npx openclaw-fleet-plugin</code></pre>
+
+<p>或通过 npm 安装：</p>
+
+<pre><code>npm install openclaw-fleet-plugin</code></pre>
+
+<h2>2. 获取实例 Token</h2>
+
+<p>在连接之前，需要在 Fleet Core 预分配 Token。执行以下步骤：</p>
+
+<h3>方式一：通过 API 生成</h3>
+
+<pre><code>POST http://fleet-core:34444/api/admin/tokens/create
+Content-Type: application/json
+
+{
+  "instance_id": "your-instance-id",
+  "description": "实例描述"
+}</code></pre>
+
+<h3>方式二：直接写入数据库</h3>
+
+<pre><code>-- 连接 PostgreSQL
+psql -h localhost -U fleet -d fleet
+
+-- 生成 Token Hash (Python)
+-- import hashlib; print(hashlib.sha256("your-token".encode()).hexdigest())
+
+INSERT INTO instance_tokens (instance_id, token_hash, description)
+VALUES ('your-instance-id', 'token-sha256-hash', '实例描述');
+</code></pre>
+
+<div class="important">
+<strong>⚠️ 重要：</strong>Token 需要自行生成并保存，数据库只存储 SHA256 Hash。建议格式：<code>fleet_xxxxxxxxxxxxxxxxxxxxxxxx</code>
+</div>
+
+<h2>3. 配置插件</h2>
+
+<p>在 OpenClaw 配置文件中添加：</p>
+
+<pre><code>{
+  "plugins": {
+    "fleet-integration": {
+      "fleetUrl": "http://160.202.254.29:34444",
+      "instanceId": "your-instance-id",
+      "instanceToken": "fleet_your-secret-token-here",
+      "name": "实例显示名称",
+      "heartbeatInterval": 30,
+      "capabilities": ["code_review", "architecture", "debugging", "testing"],
+      "tags": ["production", "backend"],
+      "capacity": 1,
+      "reportTasks": true
+    }
+  }
+}</code></pre>
+
+<h3>配置字段说明</h3>
+
+<table>
+    <tr>
+        <th>字段</th>
+        <th>必需</th>
+        <th>类型</th>
+        <th>说明</th>
+    </tr>
+    <tr>
+        <td><code>fleetUrl</code></td>
+        <td><span class="tag">必需</span></td>
+        <td>string</td>
+        <td>Fleet Core API 地址</td>
+    </tr>
+    <tr>
+        <td><code>instanceId</code></td>
+        <td><span class="tag">必需</span></td>
+        <td>string</td>
+        <td>实例唯一标识（最多64字符，需与 Token 匹配）</td>
+    </tr>
+    <tr>
+        <td><code>instanceToken</code></td>
+        <td><span class="tag">必需</span></td>
+        <td>string</td>
+        <td>预分配的认证 Token</td>
+    </tr>
+    <tr>
+        <td><code>name</code></td>
+        <td><span class="tag optional">可选</span></td>
+        <td>string</td>
+        <td>实例显示名称（默认使用 instanceId）</td>
+    </tr>
+    <tr>
+        <td><code>heartbeatInterval</code></td>
+        <td><span class="tag optional">可选</span></td>
+        <td>number</td>
+        <td>心跳间隔秒数（10-120，默认 30）</td>
+    </tr>
+    <tr>
+        <td><code>capabilities</code></td>
+        <td><span class="tag optional">可选</span></td>
+        <td>string[]</td>
+        <td>实例能力列表</td>
+    </tr>
+    <tr>
+        <td><code>tags</code></td>
+        <td><span class="tag optional">可选</span></td>
+        <td>string[]</td>
+        <td>实例标签（用于任务路由）</td>
+    </tr>
+    <tr>
+        <td><code>capacity</code></td>
+        <td><span class="tag optional">可选</span></td>
+        <td>number</td>
+        <td>最大并发任务数（1-10，默认 1）</td>
+    </tr>
+    <tr>
+        <td><code>reportTasks</code></td>
+        <td><span class="tag optional">可选</span></td>
+        <td>boolean</td>
+        <td>是否上报 Agent 会话为任务（默认 true）</td>
+    </tr>
+</table>
+
+<h2>4. 启动验证</h2>
+
+<p>配置完成后，重启 OpenClaw。插件会自动：</p>
+
+<ol>
+    <li>在 <code>gateway_start</code> 时注册实例到 Fleet Core</li>
+    <li>启动心跳循环，定期上报状态</li>
+    <li>追踪会话并上报任务</li>
+</ol>
+
+<h3>验证连接状态</h3>
+
+<p>使用插件命令检查：</p>
+
+<pre><code># 查看连接状态
+/fleet_status
+
+# 强制重连
+/fleet_reconnect
+
+# 查看实例信息
+/fleet_info
+
+# 手动轮询任务
+/fleet_poll
+
+# 发送飞书消息
+/fleet_send &lt;to&gt; &lt;message&gt;
+</code></pre>
+
+<h2>6. 任务执行功能</h2>
+
+<p>v1.1.0 新增任务执行功能，插件会自动轮询 Fleet Core 获取分配给本实例的任务并执行。</p>
+
+<h3>支持的任务类型</h3>
+
+<table>
+    <tr>
+        <th>任务类型</th>
+        <th>说明</th>
+        <th>执行方式</th>
+    </tr>
+    <tr>
+        <td><code>feishu_send_message</code></td>
+        <td>发送飞书消息</td>
+        <td>调用 OpenClaw 飞书能力</td>
+    </tr>
+    <tr>
+        <td><code>agent_session</code></td>
+        <td>Agent 会话追踪</td>
+        <td>自动记录</td>
+    </tr>
+    <tr>
+        <td><code>code_review</code></td>
+        <td>代码审查</td>
+        <td>需要 Agent 会话</td>
+    </tr>
+</table>
+
+<h3>配置任务执行</h3>
+
+<pre><code>{
+  "plugins": {
+    "fleet-integration": {
+      "fleetUrl": "http://160.202.254.29:34444",
+      "instanceId": "your-instance-id",
+      "instanceToken": "your-token",
+      "enableTaskExecution": true,
+      "pollInterval": 5
+    }
+  }
+}</code></pre>
+
+<h3>飞书消息任务示例</h3>
+
+<p>通过 API 提交飞书消息任务：</p>
+
+<pre><code>POST /api/task/submit
+Content-Type: application/json
+
+{
+  "type": "feishu_send_message",
+  "payload": {
+    "to": "ou_xxxx",
+    "message": "你好，这是来自 Fleet 的消息"
+  },
+  "strategy": "best_fit"
+}</code></pre>
+
+<h2>5. API 端点参考</h2>
+
+<div class="endpoint">
+<strong>POST</strong> <code>/api/instance/register</code> - 注册实例
+</div>
+
+<div class="endpoint">
+<strong>POST</strong> <code>/api/instance/heartbeat</code> - 发送心跳
+</div>
+
+<div class="endpoint">
+<strong>POST</strong> <code>/api/instance/unregister</code> - 注销实例
+</div>
+
+<div class="endpoint">
+<strong>GET</strong> <code>/api/instance/{id}</code> - 获取实例信息
+</div>
+
+<div class="endpoint">
+<strong>GET</strong> <code>/api/instance/list</code> - 列出所有实例
+</div>
+
+<div class="endpoint">
+<strong>GET</strong> <code>/api/dashboard</code> - 获取 Dashboard 数据
+</div>
+
+<div class="endpoint">
+<strong>GET</strong> <code>/health</code> - 健康检查
+</div>
+
+<h2>6. 完整示例</h2>
+
+<h3>Step 1: 生成 Token</h3>
+
+<pre><code># Python
+import hashlib
+import secrets
+
+token = "fleet_" + secrets.token_hex(16)  # fleet_a1b2c3d4...
+token_hash = hashlib.sha256(token.encode()).hexdigest()
+
+print(f"Token (保存): {token}")
+print(f"Hash (存数据库): {token_hash}")
+</code></pre>
+
+<h3>Step 2: 写入数据库</h3>
+
+<pre><code>INSERT INTO instance_tokens (instance_id, token_hash, description)
+VALUES ('prod-claw-01', '计算的hash值', '生产环境实例01');
+</code></pre>
+
+<h3>Step 3: 配置 OpenClaw</h3>
+
+<pre><code>{
+  "plugins": {
+    "fleet-integration": {
+      "fleetUrl": "http://160.202.254.29:34444",
+      "instanceId": "prod-claw-01",
+      "instanceToken": "fleet_a1b2c3d4...",
+      "name": "生产环境 OpenClaw #01",
+      "capabilities": ["code_review", "debugging", "testing"],
+      "tags": ["production"],
+      "capacity": 3
+    }
+  }
+}</code></pre>
+
+<h3>Step 4: 启动并验证</h3>
+
+<pre><code># 重启 OpenClaw 后检查
+/fleet_status
+
+# 预期输出：
+# Fleet Integration Status
+# Instance ID: prod-claw-01
+# Connected: yes
+# Fleet URL: http://160.202.254.29:34444
+# Current Load: 0
+# Active Sessions: 0
+# Fleet Health: healthy
+</code></pre>
+
+<h2>7. 故障排查</h2>
+
+<table>
+    <tr>
+        <th>问题</th>
+        <th>可能原因</th>
+        <th>解决方案</th>
+    </tr>
+    <tr>
+        <td>Connected: no</td>
+        <td>网络不通或 Token 无效</td>
+        <td>检查 fleetUrl 是否可访问，验证 Token 是否正确</td>
+    </tr>
+    <tr>
+        <td>Permission denied</td>
+        <td>Token 未预分配</td>
+        <td>在 instance_tokens 表中添加记录</td>
+    </tr>
+    <tr>
+        <td>Heartbeat failed</td>
+        <td>网络中断或服务重启</td>
+        <td>使用 /fleet_reconnect 重新连接</td>
+    </tr>
+    <tr>
+        <td>Token 不匹配</td>
+        <td>instanceId 与 Token 不对应</td>
+        <td>确保 instanceId 与 instance_tokens 表中的一致</td>
+    </tr>
+</table>
+
+<h2>8. 架构图</h2>
+
+<pre><code>
+┌─────────────────────────────────────────────────────────────────┐
+│                        Fleet Core 服务器                         │
+│                    160.202.254.29:34444                         │
+│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐      │
+│  │  Fleet API   │    │  PostgreSQL  │    │    Redis     │      │
+│  │  (FastAPI)   │◄──►│   数据存储    │    │    缓存      │      │
+│  └──────┬───────┘    └──────────────┘    └──────────────┘      │
+│         │                                                       │
+│         ▼                                                       │
+│  ┌──────────────────┐                                          │
+│  │    Dashboard     │                                          │
+│  │  160.202.254.29:34445                                       │
+│  └──────────────────┘                                          │
+└─────────────────────────────────────────────────────────────────┘
+                              ▲
+                              │ HTTP API
+                              │
+        ┌─────────────────────┼─────────────────────┐
+        │                     │                     │
+   ┌────┴────┐           ┌────┴────┐          ┌────┴────┐
+   │ OpenClaw│           │ OpenClaw│          │ OpenClaw│
+   │ 实例 1  │           │ 实例 2  │          │ 实例 N  │
+   │fleet插件│           │fleet插件│          │fleet插件│
+   └─────────┘           └─────────┘          └─────────┘
+</code></pre>
+
+<hr>
+<p style="text-align: center; color: #666; margin-top: 40px;">
+    Fleet Core v1.0 | OpenClaw Fleet Plugin v1.0.1<br>
+    文档更新: 2026-04-02
+</p>
+
+</body>
+</html>

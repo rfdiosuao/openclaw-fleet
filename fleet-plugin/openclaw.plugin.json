@@ -1,0 +1,68 @@
+{
+  "id": "fleet-integration",
+  "name": "Fleet Integration",
+  "description": "Connect OpenClaw instance to Fleet Core coordination center. Enables distributed AI task dispatching, load balancing, and shared memory across instances.",
+  "kind": "integration",
+  "version": "1.0.0",
+  "author": "openclaw-fleet",
+  "homepage": "https://github.com/openclaw-fleet",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["fleetUrl", "instanceId", "instanceToken"],
+    "properties": {
+      "fleetUrl": {
+        "type": "string",
+        "description": "Fleet Core API URL (e.g. http://160.202.254.29:34444)",
+        "default": "http://160.202.254.29:34444"
+      },
+      "instanceId": {
+        "type": "string",
+        "description": "Unique instance identifier (e.g. prod-claw-01)",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "instanceToken": {
+        "type": "string",
+        "description": "Pre-allocated authentication token for this instance",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "description": "Display name for this instance",
+        "default": ""
+      },
+      "heartbeatInterval": {
+        "type": "number",
+        "description": "Heartbeat interval in seconds",
+        "default": 30,
+        "minimum": 10,
+        "maximum": 120
+      },
+      "capabilities": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "List of capabilities this instance provides",
+        "default": ["code_review", "architecture", "debugging", "testing"]
+      },
+      "tags": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "Tags for routing tasks to this instance",
+        "default": []
+      },
+      "capacity": {
+        "type": "number",
+        "description": "Maximum concurrent tasks this instance can handle",
+        "default": 1,
+        "minimum": 1,
+        "maximum": 10
+      },
+      "reportTasks": {
+        "type": "boolean",
+        "description": "Report agent sessions as tasks to Fleet Core",
+        "default": true
+      }
+    }
+  }
+}

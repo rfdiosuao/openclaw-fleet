@@ -1,0 +1,45 @@
+{
+  "name": "openclaw-fleet-plugin",
+  "version": "1.2.0",
+  "description": "OpenClaw plugin for Fleet Core coordination center integration",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "files": [
+    "src/",
+    "openclaw.plugin.json",
+    "README.md"
+  ],
+  "keywords": [
+    "openclaw",
+    "plugin",
+    "fleet",
+    "coordination",
+    "distributed"
+  ],
+  "author": "OpenClaw Fleet",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openclaw-fleet/plugin.git"
+  },
+  "bugs": {
+    "url": "https://github.com/openclaw-fleet/plugin/issues"
+  },
+  "homepage": "https://github.com/openclaw-fleet/plugin#readme",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "openclaw": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  }
+}

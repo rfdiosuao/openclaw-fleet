@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  fleet-core:
+    build: ../fleet-core
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://fleet:fleet@postgres:5432/fleet
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - fleet-network
+
+  dashboard:
+    build: .
+    ports:
+      - "80:80"
+    depends_on:
+      - fleet-core
+    networks:
+      - fleet-network
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=fleet
+      - POSTGRES_PASSWORD=fleet
+      - POSTGRES_DB=fleet
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../fleet-core/init/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - fleet-network
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    networks:
+      - fleet-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  fleet-network:

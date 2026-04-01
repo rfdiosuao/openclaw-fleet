@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fleet Dashboard - OpenClaw 集群管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .status-online { background: #10b981; }
+        .status-offline { background: #ef4444; }
+        .status-busy { background: #f59e0b; }
+        .status-error { background: #8b5cf6; }
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-8">
+            <h1 class="text-3xl font-bold text-orange-500">🦞 Fleet Dashboard</h1>
+            <div class="flex items-center gap-4">
+                <span id="connection-status" class="px-3 py-1 rounded-full text-sm bg-gray-700">
+                    连接中...
+                </span>
+                <button onclick="refresh()" class="px-4 py-2 bg-orange-600 hover:bg-orange-700 rounded-lg">
+                    刷新
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-gray-800 rounded-lg p-6">
+                <div class="text-gray-400 text-sm">在线实例</div>
+                <div id="online-count" class="text-3xl font-bold text-green-500">-</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-6">
+                <div class="text-gray-400 text-sm">离线实例</div>
+                <div id="offline-count" class="text-3xl font-bold text-red-500">-</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-6">
+                <div class="text-gray-400 text-sm">忙碌实例</div>
+                <div id="busy-count" class="text-3xl font-bold text-yellow-500">-</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-6">
+                <div class="text-gray-400 text-sm">记忆条目</div>
+                <div id="memory-count" class="text-3xl font-bold text-blue-500">-</div>
+            </div>
+        </div>
+
+        <!-- Instances Grid -->
+        <h2 class="text-xl font-bold mb-4">实例列表</h2>
+        <div id="instances-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+            <div class="text-gray-500">加载中...</div>
+        </div>
+
+        <!-- Recent Tasks -->
+        <h2 class="text-xl font-bold mb-4">最近任务</h2>
+        <div class="bg-gray-800 rounded-lg overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-gray-700">
+                    <tr>
+                        <th class="px-4 py-3 text-left">任务 ID</th>
+                        <th class="px-4 py-3 text-left">类型</th>
+                        <th class="px-4 py-3 text-left">状态</th>
+                        <th class="px-4 py-3 text-left">创建时间</th>
+                    </tr>
+                </thead>
+                <tbody id="tasks-table">
+                    <tr><td colspan="4" class="px-4 py-3 text-gray-500">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = window.location.origin.replace(':34445', ':34444');
+        let ws = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            refresh();
+            connectWebSocket();
+        });
+
+        // WebSocket 连接
+        function connectWebSocket() {
+            const wsUrl = API_URL.replace('http', 'ws') + '/ws';
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                document.getElementById('connection-status').textContent = '已连接';
+                document.getElementById('connection-status').className = 'px-3 py-1 rounded-full text-sm bg-green-600';
+            };
+
+            ws.onclose = () => {
+                document.getElementById('connection-status').textContent = '已断开';
+                document.getElementById('connection-status').className = 'px-3 py-1 rounded-full text-sm bg-red-600';
+                // 重连
+                setTimeout(connectWebSocket, 3000);
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleWebSocketMessage(data);
+            };
+
+            ws.onerror = () => {
+                document.getElementById('connection-status').textContent = '连接错误';
+                document.getElementById('connection-status').className = 'px-3 py-1 rounded-full text-sm bg-red-600';
+            };
+        }
+
+        // 处理 WebSocket 消息
+        function handleWebSocketMessage(data) {
+            if (data.type === 'instance_offline') {
+                refresh(); // 刷新整个仪表盘
+            }
+        }
+
+        // 刷新数据
+        async function refresh() {
+            try {
+                const response = await fetch(`${API_URL}/api/dashboard`);
+                const data = await response.json();
+                renderDashboard(data);
+            } catch (error) {
+                console.error('Failed to fetch dashboard data:', error);
+            }
+        }
+
+        // 渲染仪表盘
+        function renderDashboard(data) {
+            // Stats
+            document.getElementById('online-count').textContent = data.stats?.online_count || 0;
+            document.getElementById('offline-count').textContent = data.stats?.offline_count || 0;
+            document.getElementById('busy-count').textContent = data.stats?.busy_count || 0;
+            document.getElementById('memory-count').textContent = data.stats?.memory_count || 0;
+
+            // Instances
+            const instancesGrid = document.getElementById('instances-grid');
+            if (data.instances && data.instances.length > 0) {
+                instancesGrid.innerHTML = data.instances.map(instance => `
+                    <div class="bg-gray-800 rounded-lg p-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="font-bold">${instance.name || instance.id}</span>
+                            <span class="status-${instance.status} px-2 py-1 rounded text-xs text-white">
+                                ${instance.status}
+                            </span>
+                        </div>
+                        <div class="text-sm text-gray-400 mb-2">${instance.id}</div>
+                        <div class="flex justify-between text-sm">
+                            <span>负载: ${instance.load || 0}/${instance.capacity || 1}</span>
+                            <span>${instance.capabilities?.slice(0, 2).join(', ') || '-'}</span>
+                        </div>
+                        <div class="text-xs text-gray-500 mt-2">
+                            最后心跳: ${instance.last_heartbeat ? formatTime(instance.last_heartbeat) : '-'}
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                instancesGrid.innerHTML = '<div class="text-gray-500 col-span-3">暂无实例注册</div>';
+            }
+
+            // Tasks
+            const tasksTable = document.getElementById('tasks-table');
+            if (data.recent_tasks && data.recent_tasks.length > 0) {
+                tasksTable.innerHTML = data.recent_tasks.map(task => `
+                    <tr class="border-t border-gray-700">
+                        <td class="px-4 py-3 font-mono text-sm">${task.id}</td>
+                        <td class="px-4 py-3">${task.type}</td>
+                        <td class="px-4 py-3">
+                            <span class="status-${task.status} px-2 py-1 rounded text-xs text-white">
+                                ${task.status}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-gray-400">${formatTime(task.created_at)}</td>
+                    </tr>
+                `).join('');
+            } else {
+                tasksTable.innerHTML = '<tr><td colspan="4" class="px-4 py-3 text-gray-500">暂无任务</td></tr>';
+            }
+        }
+
+        // 格式化时间
+        function formatTime(isoString) {
+            if (!isoString) return '-';
+            const date = new Date(isoString);
+            return date.toLocaleString('zh-CN');
+        }
+    </script>
+</body>
+</html>

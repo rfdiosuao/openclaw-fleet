@@ -1,0 +1,36 @@
+# OpenClaw Fleet Instance Configuration
+# 22 实例分布在 6 环境
+
+# 开发环境 (3实例)
+openclaw-dev-01
+openclaw-dev-02
+openclaw-dev-03
+
+# 测试环境 (3实例)
+openclaw-test-01
+openclaw-test-02
+openclaw-test-03
+
+# 预发环境 (3实例)
+openclaw-staging-01
+openclaw-staging-02
+openclaw-staging-03
+
+# 生产环境 A (5实例)
+openclaw-prod-a-01
+openclaw-prod-a-02
+openclaw-prod-a-03
+openclaw-prod-a-04
+openclaw-prod-a-05
+
+# 生产环境 B (5实例)
+openclaw-prod-b-01
+openclaw-prod-b-02
+openclaw-prod-b-03
+openclaw-prod-b-04
+openclaw-prod-b-05
+
+# 高危任务专用 (3实例)
+openclaw-danger-01
+openclaw-danger-02
+openclaw-danger-03

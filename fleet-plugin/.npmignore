@@ -1,0 +1,19 @@
+# Development files
+*.test.ts
+*.spec.ts
+__tests__/
+node_modules/
+dist/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+*.tsbuildinfo
