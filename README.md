@@ -1,11 +1,11 @@
 # OpenClaw 多实例协同系统需求方案 v2.0
 
-> **当前实现状态**: 核心基础设施已部署，插件已发布 npm v1.2.0
+> **当前实现状态**: 核心基础设施已部署，入口网关已配置 SSL
 > 
-> - **Fleet Core API**: http://160.202.254.29:34444 ✅
-> - **Dashboard**: http://160.202.254.29:34445 ✅
+> - **Fleet Core API**: https://fleet.heang.top/api/ ✅
+> - **Dashboard**: https://fleet.heang.top/ ✅
 > - **Plugin**: `npx openclaw-fleet-plugin` ✅
-> - **文档**: http://160.202.254.29:34445/skill.md ✅
+> - **文档**: https://fleet.heang.top/skill.md ✅
 > 
 > 详见 [TODOS.md](./TODOS.md) 了解已完成/待完成事项。
 

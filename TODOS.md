@@ -6,11 +6,12 @@
 
 | 组件 | 状态 | 说明 |
 |------|------|------|
-| Fleet Core API | ✅ 已部署 | http://160.202.254.29:34444 |
-| Dashboard | ✅ 已部署 | http://160.202.254.29:34445 |
+| Fleet Core API | ✅ 已部署 | https://fleet.heang.top |
+| Dashboard | ✅ 已部署 | https://fleet.heang.top |
 | PostgreSQL | ✅ 运行中 | 端口 5432 |
 | Redis | ✅ 运行中 | 端口 6379 |
 | Fleet Plugin | ✅ 已发布 | npm: openclaw-fleet-plugin@1.2.0 |
+| 入口网关 | ✅ 已配置 | 火山云 2H2G + Nginx + Let's Encrypt SSL |
 
 ### 已实现功能 ✅
 
@@ -50,25 +51,7 @@
 
 ---
 
-### 2. 入口网关配置 [HIGH PRIORITY]
-
-**What**: 在火山云 2H2G 上配置 Nginx + Let's Encrypt SSL。
-
-**Why**: 当前通过 IP + 端口访问，需要域名 + HTTPS。
-
-**步骤**:
-1. 配置域名 DNS 解析到火山云 IP
-2. 安装 Nginx + certbot
-3. 配置反向代理到 8核40G 服务器
-4. 申请 Let's Encrypt 证书
-5. 配置 HTTPS
-
-**Depends on**: 域名、火山云 SSH 访问权限
-**Status**: 待执行
-
----
-
-### 3. 监控系统 [MEDIUM PRIORITY]
+### 2. 监控系统 [MEDIUM PRIORITY]
 
 **What**: 部署 Prometheus + Grafana 监控。
 
@@ -195,7 +178,7 @@ GET  /health                       - 健康检查
 {
   "plugins": {
     "fleet-integration": {
-      "fleetUrl": "http://160.202.254.29:34444",
+      "fleetUrl": "https://fleet.heang.top",
       "selfRegister": true
     }
   }

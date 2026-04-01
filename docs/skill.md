@@ -34,7 +34,7 @@ npm install openclaw-fleet-plugin
 {
   "plugins": {
     "fleet-integration": {
-      "fleetUrl": "http://160.202.254.29:34444",
+      "fleetUrl": "https://fleet.heang.top",
       "selfRegister": true
     }
   }
@@ -49,7 +49,7 @@ npm install openclaw-fleet-plugin
 **自注册 API 测试**：
 
 ```bash
-curl -X POST http://160.202.254.29:34444/api/instance/self_register \
+curl -X POST https://fleet.heang.top/api/instance/self_register \
   -H "Content-Type: application/json" \
   -d '{"name": "My OpenClaw", "capabilities": ["code_review"]}'
 
@@ -63,7 +63,7 @@ curl -X POST http://160.202.254.29:34444/api/instance/self_register \
 
 **方式一：API 生成**
 ```bash
-curl -X POST http://160.202.254.29:34444/api/admin/tokens/create \
+curl -X POST https://fleet.heang.top/api/admin/tokens/create \
   -H "Content-Type: application/json" \
   -d '{"instance_id": "your-instance-id", "description": "实例描述"}'
 ```
@@ -92,7 +92,7 @@ VALUES ('your-instance-id', '上面计算的hash', '实例描述');
 {
   "plugins": {
     "fleet-integration": {
-      "fleetUrl": "http://160.202.254.29:34444",
+      "fleetUrl": "https://fleet.heang.top",
       "instanceId": "your-instance-id",
       "instanceToken": "fleet_your-token-here",
       "name": "实例显示名称",
@@ -121,7 +121,7 @@ VALUES ('your-instance-id', '上面计算的hash', '实例描述');
 Fleet Integration Status
 Instance ID: your-instance-id
 Connected: yes
-Fleet URL: http://160.202.254.29:34444
+Fleet URL: https://fleet.heang.top
 Current Load: 0
 Fleet Health: healthy
 ```
@@ -175,7 +175,7 @@ Fleet Health: healthy
 通过 API 向实例提交任务：
 
 ```bash
-curl -X POST http://160.202.254.29:34444/api/task/submit \
+curl -X POST https://fleet.heang.top/api/task/submit \
   -H "Content-Type: application/json" \
   -d '{
     "type": "feishu_send_message",
@@ -210,9 +210,9 @@ npm install openclaw-fleet-plugin@latest
 
 访问 Dashboard 查看所有实例状态：
 
-- **面板地址**: http://160.202.254.29:34445/
-- **API 健康检查**: http://160.202.254.29:34444/health
-- **实例列表**: http://160.202.254.29:34444/api/instance/list
+- **面板地址**: https://fleet.heang.top/
+- **API 健康检查**: https://fleet.heang.top/health
+- **实例列表**: https://fleet.heang.top/api/instance/list
 
 ## API 端点
 
