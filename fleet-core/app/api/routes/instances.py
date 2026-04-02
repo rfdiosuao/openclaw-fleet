@@ -81,7 +81,13 @@ async def self_register_instance(
         capacity=data.capacity,
         tags=data.tags,
         status="online",
-        last_heartbeat=datetime.utcnow()
+        last_heartbeat=datetime.utcnow(),
+        # 身份信息
+        owner=data.owner,
+        environment=data.environment,
+        project=data.project,
+        description=data.description,
+        location=data.location
     )
     db.add(instance)
 
@@ -149,6 +155,17 @@ async def register_instance(
         instance.status = "online"
         instance.last_heartbeat = datetime.utcnow()
         instance.session_token = session_token
+        # 更新身份信息
+        if data.owner:
+            instance.owner = data.owner
+        if data.environment:
+            instance.environment = data.environment
+        if data.project:
+            instance.project = data.project
+        if data.description:
+            instance.description = data.description
+        if data.location:
+            instance.location = data.location
     else:
         # 创建新实例
         instance = Instance(
@@ -160,7 +177,13 @@ async def register_instance(
             capacity=data.capacity,
             tags=data.tags,
             status="online",
-            last_heartbeat=datetime.utcnow()
+            last_heartbeat=datetime.utcnow(),
+            # 身份信息
+            owner=data.owner,
+            environment=data.environment,
+            project=data.project,
+            description=data.description,
+            location=data.location
         )
         db.add(instance)
 

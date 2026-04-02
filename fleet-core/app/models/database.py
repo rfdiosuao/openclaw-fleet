@@ -9,6 +9,14 @@ from sqlalchemy.sql import func
 import enum
 import uuid
 
+# 向量支持
+try:
+    from pgvector.sqlalchemy import Vector
+    HAS_PGVECTOR = True
+except ImportError:
+    HAS_PGVECTOR = False
+    Vector = lambda dim: Text  # fallback
+
 
 class Base(DeclarativeBase):
     pass
@@ -51,6 +59,13 @@ class Instance(Base):
     last_heartbeat = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    # 身份信息字段
+    owner = Column(String(128), nullable=True)        # 负责人: "张三"
+    environment = Column(String(32), nullable=True)   # 环境: dev/staging/prod
+    project = Column(String(128), nullable=True)      # 项目: "openclaw-fleet"
+    description = Column(Text, nullable=True)         # 描述: "开发环境主实例"
+    location = Column(String(64), nullable=True)      # 位置: "北京/阿里云"
 
     # 关系
     subtasks = relationship("Subtask", back_populates="instance")
@@ -108,6 +123,8 @@ class Memory(Base):
     memory_type = Column(String(32), nullable=False)  # decision, finding, context, code_pattern
     content = Column(Text, nullable=False)
     tags = Column(JSON, default=list)
+    # 向量嵌入 (OpenAI ada-002 维度)
+    embedding = Column(Vector(1536), nullable=True) if HAS_PGVECTOR else Column(Text, nullable=True)
     created_at = Column(DateTime, default=func.now())
 
     # 关系

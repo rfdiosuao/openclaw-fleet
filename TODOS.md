@@ -18,11 +18,13 @@
 - **实例注册**
   - 预分配 Token 模式
   - 自注册模式（v1.2.0 新增，无需预分配）
+  - 身份信息字段（v1.5.0 新增：owner、environment、project、description、location）
 - **心跳保活** - 30 秒间隔
 - **任务轮询** - 实例主动拉取待执行任务
 - **飞书消息发送** - `feishu_send_message` 任务类型
 - **Token 持久化** - 自动保存到 `~/.openclaw/fleet/.fleet_token.json`
-- **Dashboard** - 实例状态监控、任务列表
+- **Dashboard** - 实例状态监控、任务列表、身份信息展示
+- **共享记忆系统** - 全文搜索、向量搜索、记忆同步
 
 ### 文档 ✅
 
@@ -51,37 +53,37 @@
 
 ---
 
-### 2. 监控系统 [MEDIUM PRIORITY]
+### 2. 监控系统 ✅
 
 **What**: 部署 Prometheus + Grafana 监控。
 
-**Why**: 实时监控实例状态、任务健康度、API 性能。
-
-**步骤**:
-1. 部署 Prometheus（指标收集）
-2. 部署 Grafana（可视化仪表盘）
-3. Fleet Core 添加 `/metrics` 端点
-4. 配置飞书告警 webhook
-5. 创建监控仪表盘
-
-**Depends on**: 无
-**Status**: 待设计
+**Status**: ✅ 已完成
+- Prometheus: https://fleet.heang.top/metrics
+- Grafana: https://fleet.heang.top/grafana/ (admin / fleet123)
+- Redis Exporter: 端口 9121
+- PostgreSQL Exporter: 端口 9187
+- 告警规则已配置 (InstanceDown, HighLoad, TaskFailures)
 
 ---
 
-### 4. 共享记忆系统 [MEDIUM PRIORITY]
+### 4. 共享记忆系统 ✅
 
 **What**: 实现 Memory Hub，支持跨实例知识共享。
 
-**当前状态**: API 已定义，未实现同步逻辑。
+**Status**: ✅ 已完成
+- 全文搜索 (PostgreSQL pg_trgm)
+- 向量搜索 (pgvector)
+- 记忆同步协议 (pull/push/subscribe)
+- memos 插件集成接口
 
-**步骤**:
-1. 集成 memos-local-openclaw-plugin（本地记忆）
-2. 实现 Memory Gateway（全局记忆同步）
-3. 记忆路由与分发逻辑
-
-**Depends on**: memos-local-openclaw-plugin 可用性
-**Status**: 待设计
+**API 端点**:
+- `POST /api/memory/save` - 保存记忆
+- `GET /api/memory/search` - 全文搜索
+- `GET /api/memory/fts` - TSVECTOR 搜索
+- `POST /api/memory/vector_search` - 向量搜索
+- `GET /api/memory/sync/pull` - 拉取记忆
+- `POST /api/memory/sync/batch_save` - 批量保存
+- `POST /api/memos/sync` - memos 插件同步
 
 ---
 
@@ -140,10 +142,10 @@
 
 | 组件 | README 设计 | 当前实现 | 差异说明 |
 |------|------------|---------|---------|
-| 入口网关 | 火山云 2H2G | 直接访问 8核40G | 待配置 Nginx |
+| 入口网关 | 火山云 2H2G | 火山云 2H2G + Nginx + SSL | ✅ 已配置 |
 | 实例认证 | 预分配 Token | 预分配 + 自注册 | 更灵活 |
 | WebSocket | 实时推送 | HTTP 轮询 | 插件简化实现 |
-| 监控 | Prometheus + Grafana | 未实现 | 待部署 |
+| 监控 | Prometheus + Grafana | ✅ 已部署 | fleet.heang.top/grafana |
 | 共享记忆 | 混合架构 | API 已定义 | 待实现同步 |
 | PUA 循环 | 完整实现 | API 已定义 | 待实现逻辑 |
 

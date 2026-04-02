@@ -3,196 +3,815 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fleet Dashboard - OpenClaw 集群管理</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>FLEET // COORD</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif&display=swap" rel="stylesheet">
     <style>
-        .status-online { background: #10b981; }
-        .status-offline { background: #ef4444; }
-        .status-busy { background: #f59e0b; }
-        .status-error { background: #8b5cf6; }
-        .pulse {
-            animation: pulse 2s infinite;
+        :root {
+            --bg: #0a0a0a;
+            --fg: #e8e8e8;
+            --muted: #5a5a5a;
+            --accent: #ff3d00;
+            --accent-dim: rgba(255, 61, 0, 0.15);
+            --online: #00ff94;
+            --offline: #ff3d00;
+            --busy: #ffcc00;
+            --card: #111111;
+            --border: #2a2a2a;
+            --grid: rgba(255, 255, 255, 0.03);
+            --dev: #3b82f6;
+            --staging: #a855f7;
+            --prod: #ef4444;
         }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        ::selection {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        body {
+            font-family: 'IBM Plex Mono', monospace;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+
+        /* Grid overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(var(--grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Scan line effect */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 0, 0, 0.1) 2px,
+                rgba(0, 0, 0, 0.1) 4px
+            );
+            pointer-events: none;
+            z-index: 1000;
+            opacity: 0.3;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 0;
+        }
+
+        /* Header */
+        .header {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: end;
+            padding: 2rem 3rem;
+            border-bottom: 2px solid var(--fg);
+            background: var(--bg);
+        }
+
+        .brand {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+
+        .brand-title {
+            font-family: 'Instrument Serif', serif;
+            font-size: 4rem;
+            font-weight: 400;
+            letter-spacing: -0.02em;
+            line-height: 1;
+        }
+
+        .brand-sub {
+            font-size: 0.75rem;
+            color: var(--muted);
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            margin-top: 0.5rem;
+        }
+
+        .brand-sub span {
+            color: var(--accent);
+        }
+
+        .header-meta {
+            text-align: right;
+            font-size: 0.75rem;
+            color: var(--muted);
+        }
+
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--border);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .status-indicator .dot {
+            width: 8px;
+            height: 8px;
+            background: var(--offline);
+            animation: blink 1s step-end infinite;
+        }
+
+        .status-indicator.connected .dot {
+            background: var(--online);
+            animation: none;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        /* Stats Section */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .stat-item {
+            padding: 2rem 3rem;
+            border-right: 1px solid var(--border);
+            position: relative;
+        }
+
+        .stat-item:last-child {
+            border-right: none;
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            margin-bottom: 0.75rem;
+        }
+
+        .stat-value {
+            font-size: 3.5rem;
+            font-weight: 700;
+            line-height: 1;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        .stat-item:nth-child(1) .stat-value { color: var(--online); }
+        .stat-item:nth-child(2) .stat-value { color: var(--offline); }
+        .stat-item:nth-child(3) .stat-value { color: var(--busy); }
+        .stat-item:nth-child(4) .stat-value { color: var(--fg); }
+
+        .stat-item::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 3rem;
+            right: 3rem;
+            height: 3px;
+            background: var(--border);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-item:hover::after {
+            transform: scaleX(1);
+        }
+
+        /* Main Content */
+        .main {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            min-height: calc(100vh - 200px);
+        }
+
+        /* Instances Section */
+        .instances-section {
+            border-right: 1px solid var(--border);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 3rem;
+            border-bottom: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        .section-title {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            color: var(--muted);
+        }
+
+        .section-count {
+            font-size: 0.7rem;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .instances-list {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .instance-row {
+            padding: 1.25rem 3rem;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.15s ease;
+            cursor: pointer;
+        }
+
+        .instance-row:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .instance-row.offline {
+            opacity: 0.5;
+        }
+
+        /* Instance Header */
+        .instance-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 0.75rem;
+        }
+
+        .instance-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .instance-name {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .env-badge {
+            padding: 0.2rem 0.5rem;
+            font-size: 0.55rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-weight: 600;
+        }
+
+        .env-badge.dev {
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--dev);
+            border: 1px solid var(--dev);
+        }
+
+        .env-badge.staging {
+            background: rgba(168, 85, 247, 0.15);
+            color: var(--staging);
+            border: 1px solid var(--staging);
+        }
+
+        .env-badge.prod {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--prod);
+            border: 1px solid var(--prod);
+        }
+
+        .status-tag {
+            padding: 0.4rem 1rem;
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            font-weight: 600;
+            border: 1px solid;
+        }
+
+        .status-tag.online {
+            color: var(--online);
+            border-color: var(--online);
+            background: rgba(0, 255, 148, 0.05);
+        }
+
+        .status-tag.offline {
+            color: var(--offline);
+            border-color: var(--offline);
+            background: rgba(255, 61, 0, 0.05);
+        }
+
+        .status-tag.busy {
+            color: var(--busy);
+            border-color: var(--busy);
+            background: rgba(255, 204, 0, 0.05);
+        }
+
+        /* Instance Meta */
+        .instance-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.7rem;
+            color: var(--muted);
+        }
+
+        .meta-item {
+            display: flex;
+            gap: 0.25rem;
+        }
+
+        .meta-item .label {
+            color: var(--muted);
+        }
+
+        .meta-item .value {
+            color: var(--fg);
+        }
+
+        .instance-id {
+            font-size: 0.65rem;
+            color: var(--muted);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        /* Instance Footer */
+        .instance-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .capabilities {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .cap {
+            font-size: 0.55rem;
+            padding: 0.2rem 0.5rem;
+            background: var(--accent-dim);
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .load-info {
+            font-size: 0.65rem;
+            color: var(--muted);
+        }
+
+        .load-info span {
+            color: var(--fg);
+            font-weight: 600;
+        }
+
+        /* Description */
+        .instance-desc {
+            margin-top: 0.5rem;
+            font-size: 0.7rem;
+            color: var(--muted);
+            font-style: italic;
+        }
+
+        /* Tasks Section */
+        .tasks-section {
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .task-row {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.75rem;
+        }
+
+        .task-row:hover {
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        .task-id {
+            color: var(--muted);
+            font-size: 0.65rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .task-type {
+            display: inline-block;
+            padding: 0.2rem 0.5rem;
+            background: var(--card);
+            border: 1px solid var(--border);
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .task-status {
+            float: right;
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .task-status.completed { color: var(--online); }
+        .task-status.failed { color: var(--offline); }
+        .task-status.pending { color: var(--busy); }
+
+        .task-time {
+            display: block;
+            margin-top: 0.5rem;
+            font-size: 0.6rem;
+            color: var(--muted);
+        }
+
+        /* Footer */
+        .footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            padding: 1rem 3rem;
+            background: var(--bg);
+            border-top: 1px solid var(--border);
+            font-size: 0.65rem;
+            color: var(--muted);
+            z-index: 100;
+        }
+
+        .footer-links {
+            display: flex;
+            gap: 2rem;
+        }
+
+        .footer-links a {
+            color: var(--muted);
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+
+        .footer-links a:hover {
+            color: var(--accent);
+        }
+
+        /* Empty state */
+        .empty-state {
+            padding: 4rem 3rem;
+            text-align: center;
+            color: var(--muted);
+        }
+
+        .empty-state-icon {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            opacity: 0.3;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+        }
+
+        /* Loading */
+        .loading {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
         @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
-    </style>
-</head>
-<body class="bg-gray-900 text-gray-100 min-h-screen">
-    <div class="container mx-auto px-4 py-8">
-        <!-- Header -->
-        <div class="flex justify-between items-center mb-8">
-            <h1 class="text-3xl font-bold text-orange-500">🦞 Fleet Dashboard</h1>
-            <div class="flex items-center gap-4">
-                <span id="connection-status" class="px-3 py-1 rounded-full text-sm bg-gray-700">
-                    连接中...
-                </span>
-                <button onclick="refresh()" class="px-4 py-2 bg-orange-600 hover:bg-orange-700 rounded-lg">
-                    刷新
-                </button>
-            </div>
-        </div>
-
-        <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-            <div class="bg-gray-800 rounded-lg p-6">
-                <div class="text-gray-400 text-sm">在线实例</div>
-                <div id="online-count" class="text-3xl font-bold text-green-500">-</div>
-            </div>
-            <div class="bg-gray-800 rounded-lg p-6">
-                <div class="text-gray-400 text-sm">离线实例</div>
-                <div id="offline-count" class="text-3xl font-bold text-red-500">-</div>
-            </div>
-            <div class="bg-gray-800 rounded-lg p-6">
-                <div class="text-gray-400 text-sm">忙碌实例</div>
-                <div id="busy-count" class="text-3xl font-bold text-yellow-500">-</div>
-            </div>
-            <div class="bg-gray-800 rounded-lg p-6">
-                <div class="text-gray-400 text-sm">记忆条目</div>
-                <div id="memory-count" class="text-3xl font-bold text-blue-500">-</div>
-            </div>
-        </div>
-
-        <!-- Instances Grid -->
-        <h2 class="text-xl font-bold mb-4">实例列表</h2>
-        <div id="instances-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-            <div class="text-gray-500">加载中...</div>
-        </div>
-
-        <!-- Recent Tasks -->
-        <h2 class="text-xl font-bold mb-4">最近任务</h2>
-        <div class="bg-gray-800 rounded-lg overflow-hidden">
-            <table class="w-full">
-                <thead class="bg-gray-700">
-                    <tr>
-                        <th class="px-4 py-3 text-left">任务 ID</th>
-                        <th class="px-4 py-3 text-left">类型</th>
-                        <th class="px-4 py-3 text-left">状态</th>
-                        <th class="px-4 py-3 text-left">创建时间</th>
-                    </tr>
-                </thead>
-                <tbody id="tasks-table">
-                    <tr><td colspan="4" class="px-4 py-3 text-gray-500">加载中...</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <script>
-        const API_URL = window.location.origin.replace(':34445', ':34444');
-        let ws = null;
-
-        // 初始化
-        document.addEventListener('DOMContentLoaded', () => {
-            refresh();
-            connectWebSocket();
-        });
-
-        // WebSocket 连接
-        function connectWebSocket() {
-            const wsUrl = API_URL.replace('http', 'ws') + '/ws';
-            ws = new WebSocket(wsUrl);
-
-            ws.onopen = () => {
-                document.getElementById('connection-status').textContent = '已连接';
-                document.getElementById('connection-status').className = 'px-3 py-1 rounded-full text-sm bg-green-600';
-            };
-
-            ws.onclose = () => {
-                document.getElementById('connection-status').textContent = '已断开';
-                document.getElementById('connection-status').className = 'px-3 py-1 rounded-full text-sm bg-red-600';
-                // 重连
-                setTimeout(connectWebSocket, 3000);
-            };
-
-            ws.onmessage = (event) => {
-                const data = JSON.parse(event.data);
-                handleWebSocketMessage(data);
-            };
-
-            ws.onerror = () => {
-                document.getElementById('connection-status').textContent = '连接错误';
-                document.getElementById('connection-status').className = 'px-3 py-1 rounded-full text-sm bg-red-600';
-            };
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
         }
 
-        // 处理 WebSocket 消息
-        function handleWebSocketMessage(data) {
-            if (data.type === 'instance_offline') {
-                refresh(); // 刷新整个仪表盘
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .main {
+                grid-template-columns: 1fr;
+            }
+
+            .tasks-section {
+                border-top: 1px solid var(--border);
+            }
+
+            .stats-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .stat-item:nth-child(2) {
+                border-right: none;
             }
         }
 
-        // 刷新数据
+        @media (max-width: 640px) {
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+                padding: 1.5rem;
+            }
+
+            .brand-title {
+                font-size: 2.5rem;
+            }
+
+            .stats-bar {
+                grid-template-columns: 1fr;
+            }
+
+            .stat-item {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+                padding: 1.5rem;
+            }
+
+            .instance-row {
+                padding: 1rem 1.5rem;
+            }
+
+            .instance-meta {
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="brand">
+                <h1 class="brand-title">FLEET</h1>
+                <p class="brand-sub">OpenClaw <span>COORD</span> // v1.4.0</p>
+            </div>
+            <div class="header-meta">
+                <div class="status-indicator" id="status-indicator">
+                    <span class="dot"></span>
+                    <span id="status-text">RECONNECTING</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Stats -->
+        <div class="stats-bar">
+            <div class="stat-item">
+                <div class="stat-label">Online</div>
+                <div class="stat-value" id="online-count">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Offline</div>
+                <div class="stat-value" id="offline-count">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Busy</div>
+                <div class="stat-value" id="busy-count">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Memories</div>
+                <div class="stat-value" id="memory-count">-</div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main">
+            <!-- Instances -->
+            <div class="instances-section">
+                <div class="section-header">
+                    <span class="section-title">Instances</span>
+                    <span class="section-count" id="instance-count">0 NODES</span>
+                </div>
+                <div class="instances-list" id="instances-list">
+                    <div class="empty-state">
+                        <div class="loading">LOADING...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tasks -->
+            <div class="tasks-section">
+                <div class="section-header">
+                    <span class="section-title">Recent Tasks</span>
+                </div>
+                <div id="tasks-list">
+                    <div class="empty-state">
+                        <div class="loading">LOADING...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-links">
+            <a href="/grafana/" target="_blank">GRAFANA</a>
+            <a href="/metrics" target="_blank">METRICS</a>
+            <a href="/skill.md" target="_blank">DOCS</a>
+            <a href="https://www.npmjs.com/package/openclaw-fleet-plugin" target="_blank">NPM</a>
+        </div>
+        <div id="last-update">LAST UPDATE: --:--:--</div>
+    </footer>
+
+    <script>
+        const API_URL = window.location.origin;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            refresh();
+            setInterval(refresh, 30000);
+        });
+
+        // Fetch data
         async function refresh() {
             try {
                 const response = await fetch(`${API_URL}/api/dashboard`);
                 const data = await response.json();
-                renderDashboard(data);
+                render(data);
+                updateStatus(true);
             } catch (error) {
-                console.error('Failed to fetch dashboard data:', error);
+                console.error('Fetch failed:', error);
+                updateStatus(false);
             }
         }
 
-        // 渲染仪表盘
-        function renderDashboard(data) {
+        // Update connection status
+        function updateStatus(connected) {
+            const indicator = document.getElementById('status-indicator');
+            const text = document.getElementById('status-text');
+
+            if (connected) {
+                indicator.classList.add('connected');
+                text.textContent = 'CONNECTED';
+            } else {
+                indicator.classList.remove('connected');
+                text.textContent = 'DISCONNECTED';
+            }
+        }
+
+        // Get environment badge
+        function getEnvBadge(env) {
+            if (!env) return '';
+            const envClass = env.toLowerCase();
+            return `<span class="env-badge ${envClass}">${escapeHtml(env)}</span>`;
+        }
+
+        // Render dashboard
+        function render(data) {
             // Stats
-            document.getElementById('online-count').textContent = data.stats?.online_count || 0;
-            document.getElementById('offline-count').textContent = data.stats?.offline_count || 0;
-            document.getElementById('busy-count').textContent = data.stats?.busy_count || 0;
-            document.getElementById('memory-count').textContent = data.stats?.memory_count || 0;
+            const stats = data.stats || {};
+            document.getElementById('online-count').textContent = stats.online_count ?? 0;
+            document.getElementById('offline-count').textContent = stats.offline_count ?? 0;
+            document.getElementById('busy-count').textContent = stats.busy_count ?? 0;
+            document.getElementById('memory-count').textContent = stats.memory_count ?? 0;
+
+            // Update time
+            document.getElementById('last-update').textContent =
+                'LAST UPDATE: ' + new Date().toLocaleTimeString('en-US', { hour12: false });
 
             // Instances
-            const instancesGrid = document.getElementById('instances-grid');
-            if (data.instances && data.instances.length > 0) {
-                instancesGrid.innerHTML = data.instances.map(instance => `
-                    <div class="bg-gray-800 rounded-lg p-4">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="font-bold">${instance.name || instance.id}</span>
-                            <span class="status-${instance.status} px-2 py-1 rounded text-xs text-white">
-                                ${instance.status}
-                            </span>
+            const instances = data.instances || [];
+            document.getElementById('instance-count').textContent = instances.length + ' NODES';
+
+            const instancesList = document.getElementById('instances-list');
+
+            if (instances.length > 0) {
+                instancesList.innerHTML = instances.map(inst => {
+                    const status = inst.status || 'offline';
+                    const load = inst.current_load ?? inst.load ?? 0;
+                    const caps = inst.capabilities || [];
+
+                    // Build meta info
+                    let metaHtml = '';
+                    if (inst.owner) {
+                        metaHtml += `<div class="meta-item"><span class="label">Owner:</span> <span class="value">${escapeHtml(inst.owner)}</span></div>`;
+                    }
+                    if (inst.project) {
+                        metaHtml += `<div class="meta-item"><span class="label">Project:</span> <span class="value">${escapeHtml(inst.project)}</span></div>`;
+                    }
+                    if (inst.location) {
+                        metaHtml += `<div class="meta-item"><span class="label">Location:</span> <span class="value">${escapeHtml(inst.location)}</span></div>`;
+                    }
+
+                    // Description
+                    const descHtml = inst.description
+                        ? `<div class="instance-desc">${escapeHtml(inst.description)}</div>`
+                        : '';
+
+                    return `
+                        <div class="instance-row ${status}">
+                            <div class="instance-header">
+                                <div class="instance-title">
+                                    <span class="instance-name">${escapeHtml(inst.name || inst.id)}</span>
+                                    ${getEnvBadge(inst.environment)}
+                                </div>
+                                <span class="status-tag ${status}">${status}</span>
+                            </div>
+                            <div class="instance-id">${escapeHtml(inst.id)}</div>
+                            ${metaHtml ? `<div class="instance-meta">${metaHtml}</div>` : ''}
+                            ${descHtml}
+                            <div class="instance-footer">
+                                <div class="capabilities">
+                                    ${caps.slice(0, 4).map(c => `<span class="cap">${escapeHtml(c)}</span>`).join('')}
+                                </div>
+                                <div class="load-info">
+                                    Load: <span>${load}/${inst.capacity || 1}</span> |
+                                    ♥ ${formatTime(inst.last_heartbeat)}
+                                </div>
+                            </div>
                         </div>
-                        <div class="text-sm text-gray-400 mb-2">${instance.id}</div>
-                        <div class="flex justify-between text-sm">
-                            <span>负载: ${instance.load || 0}/${instance.capacity || 1}</span>
-                            <span>${instance.capabilities?.slice(0, 2).join(', ') || '-'}</span>
-                        </div>
-                        <div class="text-xs text-gray-500 mt-2">
-                            最后心跳: ${instance.last_heartbeat ? formatTime(instance.last_heartbeat) : '-'}
-                        </div>
-                    </div>
-                `).join('');
+                    `;
+                }).join('');
             } else {
-                instancesGrid.innerHTML = '<div class="text-gray-500 col-span-3">暂无实例注册</div>';
+                instancesList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">[ ]</div>
+                        <div>NO INSTANCES REGISTERED</div>
+                    </div>
+                `;
             }
 
             // Tasks
-            const tasksTable = document.getElementById('tasks-table');
-            if (data.recent_tasks && data.recent_tasks.length > 0) {
-                tasksTable.innerHTML = data.recent_tasks.map(task => `
-                    <tr class="border-t border-gray-700">
-                        <td class="px-4 py-3 font-mono text-sm">${task.id}</td>
-                        <td class="px-4 py-3">${task.type}</td>
-                        <td class="px-4 py-3">
-                            <span class="status-${task.status} px-2 py-1 rounded text-xs text-white">
-                                ${task.status}
-                            </span>
-                        </td>
-                        <td class="px-4 py-3 text-sm text-gray-400">${formatTime(task.created_at)}</td>
-                    </tr>
+            const tasks = data.recent_tasks || [];
+            const tasksList = document.getElementById('tasks-list');
+
+            if (tasks.length > 0) {
+                tasksList.innerHTML = tasks.map(task => `
+                    <div class="task-row">
+                        <div class="task-id">${escapeHtml(task.id?.slice(0, 8) || '-')}</div>
+                        <span class="task-type">${escapeHtml(task.type || '-')}</span>
+                        <span class="task-status ${task.status}">${escapeHtml(task.status || '-')}</span>
+                        <span class="task-time">${formatTime(task.created_at)}</span>
+                    </div>
                 `).join('');
             } else {
-                tasksTable.innerHTML = '<tr><td colspan="4" class="px-4 py-3 text-gray-500">暂无任务</td></tr>';
+                tasksList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">[ ]</div>
+                        <div>NO TASKS RECORDED</div>
+                    </div>
+                `;
             }
         }
 
-        // 格式化时间
-        function formatTime(isoString) {
-            if (!isoString) return '-';
-            const date = new Date(isoString);
-            return date.toLocaleString('zh-CN');
+        // Format time
+        function formatTime(iso) {
+            if (!iso) return '--:--';
+            try {
+                const date = new Date(iso);
+                const now = new Date();
+                const diff = now - date;
+
+                if (diff < 60000) return 'NOW';
+                if (diff < 3600000) return Math.floor(diff / 60000) + 'M';
+                if (diff < 86400000) return Math.floor(diff / 3600000) + 'H';
+
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            } catch {
+                return '--:--';
+            }
+        }
+
+        // Escape HTML
+        function escapeHtml(str) {
+            if (typeof str !== 'string') return str;
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
         }
     </script>
 </body>

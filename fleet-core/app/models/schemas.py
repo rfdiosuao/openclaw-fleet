@@ -15,6 +15,12 @@ class InstanceSelfRegister(BaseModel):
     capabilities: List[str] = []
     capacity: int = 1
     tags: List[str] = []
+    # 身份信息
+    owner: Optional[str] = None        # 负责人: "张三"
+    environment: Optional[str] = None  # 环境: dev/staging/prod
+    project: Optional[str] = None      # 项目名称
+    description: Optional[str] = None  # 描述信息
+    location: Optional[str] = None     # 位置: "北京/阿里云"
 
 
 class InstanceRegister(BaseModel):
@@ -25,6 +31,12 @@ class InstanceRegister(BaseModel):
     capabilities: List[str] = []
     capacity: int = 1
     tags: List[str] = []
+    # 身份信息
+    owner: Optional[str] = None
+    environment: Optional[str] = None
+    project: Optional[str] = None
+    description: Optional[str] = None
+    location: Optional[str] = None
 
 
 class InstanceHeartbeat(BaseModel):
@@ -44,6 +56,13 @@ class InstanceResponse(BaseModel):
     capacity: int
     current_load: int
     last_heartbeat: Optional[datetime]
+    # 身份信息
+    owner: Optional[str] = None
+    environment: Optional[str] = None
+    project: Optional[str] = None
+    description: Optional[str] = None
+    location: Optional[str] = None
+    tags: List[str] = []
 
     class Config:
         from_attributes = True
@@ -98,6 +117,7 @@ class MemorySave(BaseModel):
     memory_type: str  # decision, finding, context, code_pattern
     content: str
     tags: List[str] = []
+    embedding: Optional[List[float]] = None  # 可选：预计算的向量
 
 
 class MemoryQuery(BaseModel):
@@ -109,6 +129,14 @@ class MemoryQuery(BaseModel):
     limit: int = 20
 
 
+class VectorSearchRequest(BaseModel):
+    """向量搜索请求"""
+    embedding: List[float]  # 查询向量
+    memory_type: Optional[str] = None
+    tags: Optional[List[str]] = None
+    limit: int = 10
+
+
 class MemoryResponse(BaseModel):
     """记忆响应"""
     id: int
@@ -117,6 +145,7 @@ class MemoryResponse(BaseModel):
     memory_type: str
     content: str
     tags: List[str]
+    similarity: Optional[float] = None  # 向量搜索时返回
     created_at: datetime
 
     class Config:

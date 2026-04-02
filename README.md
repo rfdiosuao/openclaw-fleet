@@ -1,9 +1,10 @@
 # OpenClaw 多实例协同系统需求方案 v2.0
 
-> **当前实现状态**: 核心基础设施已部署，入口网关已配置 SSL
+> **当前实现状态**: 核心基础设施已部署，入口网关已配置 SSL，监控系统已上线
 > 
 > - **Fleet Core API**: https://fleet.heang.top/api/ ✅
 > - **Dashboard**: https://fleet.heang.top/ ✅
+> - **Grafana 监控**: https://fleet.heang.top/grafana/ ✅
 > - **Plugin**: `npx openclaw-fleet-plugin` ✅
 > - **文档**: https://fleet.heang.top/skill.md ✅
 > 

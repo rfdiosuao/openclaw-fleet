@@ -12,6 +12,7 @@ from app.models.schemas import (
 from app.services.database import get_db
 from app.models.database import Task, Subtask, Instance
 from app.services.task_dispatcher import TaskDispatcher
+from app.services.websocket_manager import ws_manager
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
@@ -35,7 +36,6 @@ async def submit_task(
     """
     task_id = generate_task_id()
 
-    # 创建任务记录
     task = Task(
         id=task_id,
         type=data.type,
@@ -46,7 +46,6 @@ async def submit_task(
     db.add(task)
     await db.commit()
 
-    # 分发任务
     dispatcher = TaskDispatcher(db)
     targets = await dispatcher.select_instances(
         task_type=data.type,
@@ -61,7 +60,6 @@ async def submit_task(
             "message": "No available instances, task queued"
         }
 
-    # 创建子任务
     for instance_id in targets:
         subtask_id = f"{task_id}-{instance_id}"
         subtask = Subtask(
@@ -73,9 +71,19 @@ async def submit_task(
         )
         db.add(subtask)
 
-    # 更新任务状态
     task.status = "dispatched"
     await db.commit()
+
+    # 通过 WebSocket 实时推送任务给实例
+    for instance_id in targets:
+        subtask_id = f"{task_id}-{instance_id}"
+        await ws_manager.send_to_instance(instance_id, {
+            "type": "task_dispatch",
+            "task_id": task_id,
+            "subtask_id": subtask_id,
+            "task_type": data.type,
+            "payload": data.payload
+        })
 
     return {
         "task_id": task_id,
@@ -131,7 +139,6 @@ async def cancel_task(
     if task.status in ["completed", "failed", "cancelled"]:
         return {"status": task.status, "message": "Task already finished"}
 
-    # 更新状态
     task.status = "cancelling"
     await db.commit()
 
@@ -156,7 +163,6 @@ async def complete_task(
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
 
-    # 更新任务状态
     task.status = "completed"
     task.completed_at = datetime.utcnow()
     task.result = data.get("result", {})
@@ -184,7 +190,6 @@ async def fail_task(
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
 
-    # 更新任务状态
     task.status = "failed"
     task.completed_at = datetime.utcnow()
     task.last_error = data.get("error", "Unknown error")
@@ -205,7 +210,6 @@ async def submit_task_direct(
     """
     task_id = data.get("id") or generate_task_id()
 
-    # 创建任务记录
     task = Task(
         id=task_id,
         type=data.get("type", "agent_session"),
@@ -237,7 +241,6 @@ async def get_pending_tasks(
     )
     subtasks = result.scalars().all()
 
-    # 获取对应的任务详情
     tasks = []
     for subtask in subtasks:
         task_result = await db.execute(
@@ -252,7 +255,6 @@ async def get_pending_tasks(
                 "payload": subtask.payload or task.payload,
                 "created_at": task.created_at.isoformat() if task.created_at else None
             })
-            # 标记为已领取
             subtask.status = "running"
             subtask.started_at = datetime.utcnow()
 
@@ -302,7 +304,6 @@ async def report_subtask_result(
         if task:
             task.status = "failed" if any_failed else "completed"
             task.completed_at = datetime.utcnow()
-            # 聚合结果
             task.result = {
                 "subtasks": [
                     {"id": s.id, "status": s.status, "result": s.result}

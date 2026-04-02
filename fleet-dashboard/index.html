@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLEET // 指挥中心</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0a;
+            --fg: #e8e8e8;
+            --muted: #6a6a6a;
+            --accent: #ff3d00;
+            --accent-dim: rgba(255, 61, 0, 0.15);
+            --online: #00ff94;
+            --offline: #ff3d00;
+            --busy: #ffcc00;
+            --card: #111111;
+            --border: #2a2a2a;
+            --dispatch: #00d4ff;
+            --success: #00ff94;
+            --error: #ff3d00;
+            --pending: #ffcc00;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Noto Sans SC', 'IBM Plex Mono', monospace;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 2px solid var(--fg);
+            margin-bottom: 20px;
+        }
+        .brand { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.02em; }
+        .brand-sub { font-size: 0.75rem; color: var(--muted); letter-spacing: 0.2em; }
+        .header-right { display: flex; align-items: center; gap: 15px; }
+        .lang-btn {
+            padding: 8px 16px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        .lang-btn.active { color: var(--accent); border-color: var(--accent); }
+        .status { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; }
+        .status-dot.online { background: var(--online); }
+        .status-dot.offline { background: var(--offline); animation: blink 1s infinite; }
+        @keyframes blink { 50% { opacity: 0.3; } }
+
+        /* Stats */
+        .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 20px; }
+        .stat { background: var(--card); border: 1px solid var(--border); padding: 15px; text-align: center; }
+        .stat-value { font-size: 2rem; font-weight: 700; }
+        .stat:nth-child(1) .stat-value { color: var(--online); }
+        .stat:nth-child(2) .stat-value { color: var(--offline); }
+        .stat:nth-child(3) .stat-value { color: var(--busy); }
+        .stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+
+        /* Main Grid */
+        .main { display: grid; grid-template-columns: 300px 1fr; gap: 20px; }
+
+        /* Sidebar - Instances */
+        .sidebar { background: var(--card); border: 1px solid var(--border); }
+        .sidebar-header { padding: 12px 15px; border-bottom: 1px solid var(--border); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+        .instance-list { max-height: 300px; overflow-y: auto; }
+        .instance {
+            padding: 12px 15px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .instance:hover { background: rgba(255,255,255,0.03); }
+        .instance.selected { background: rgba(0, 212, 255, 0.1); border-left: 3px solid var(--dispatch); }
+        .instance-name { font-weight: 600; font-size: 0.9rem; }
+        .instance-id { font-size: 0.7rem; color: var(--muted); }
+        .instance-status { display: inline-block; padding: 2px 8px; font-size: 0.65rem; border-radius: 3px; margin-top: 5px; }
+        .instance-status.online { background: rgba(0,255,148,0.1); color: var(--online); }
+        .instance-status.offline { background: rgba(255,61,0,0.1); color: var(--offline); }
+        .instance-status.busy { background: rgba(255,204,0,0.1); color: var(--busy); }
+
+        /* Content Area */
+        .content { display: flex; flex-direction: column; gap: 20px; }
+
+        /* Quick Actions */
+        .actions {
+            background: var(--card);
+            border: 1px solid var(--border);
+            padding: 20px;
+        }
+        .actions-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 15px; }
+        .action-row { display: flex; gap: 10px; flex-wrap: wrap; }
+        .action-btn {
+            padding: 12px 24px;
+            background: var(--dispatch);
+            color: var(--bg);
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: opacity 0.15s;
+        }
+        .action-btn:hover { opacity: 0.85; }
+        .action-btn.accent { background: var(--accent); }
+        .action-btn.secondary { background: transparent; border: 1px solid var(--border); color: var(--fg); }
+        .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Task Input */
+        .task-input {
+            width: 100%;
+            min-height: 80px;
+            padding: 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--fg);
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+            resize: vertical;
+        }
+        .task-input:focus { outline: none; border-color: var(--dispatch); }
+        .task-input::placeholder { color: var(--muted); }
+
+        /* Task Type Select */
+        .task-type-row { display: flex; gap: 10px; align-items: center; margin-bottom: 15px; }
+        .task-type-row select {
+            padding: 10px 15px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--fg);
+            font-size: 0.85rem;
+        }
+
+        /* Tasks List */
+        .tasks-panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+        }
+        .tasks-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            border-bottom: 1px solid var(--border);
+        }
+        .tasks-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+        .refresh-btn {
+            padding: 5px 12px;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+        .refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+        .tasks-list { max-height: 400px; overflow-y: auto; }
+
+        /* Task Item */
+        .task {
+            padding: 15px;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.15s;
+        }
+        .task:hover { background: rgba(255,255,255,0.02); }
+        .task.clickable { cursor: pointer; }
+        .task.clickable:hover { background: rgba(255,255,255,0.05); border-left: 3px solid var(--accent); }
+        .task-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .task-id { font-size: 0.75rem; color: var(--muted); }
+        .task-status {
+            padding: 3px 10px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .task-status.completed { background: rgba(0,255,148,0.1); color: var(--success); }
+        .task-status.pending { background: rgba(255,204,0,0.1); color: var(--pending); }
+        .task-status.running { background: rgba(0,212,255,0.1); color: var(--dispatch); }
+        .task-status.processing { background: rgba(0,212,255,0.1); color: var(--dispatch); }
+        .task-status.dispatched { background: rgba(0,212,255,0.1); color: var(--dispatch); }
+        .task-status.failed { background: rgba(255,61,0,0.1); color: var(--error); }
+        .task-type { font-size: 0.85rem; font-weight: 500; }
+        .task-time { font-size: 0.75rem; color: var(--muted); margin-top: 5px; }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal.show { display: flex; }
+        .modal-content {
+            background: var(--card);
+            border: 1px solid var(--border);
+            width: 90%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+        .modal-header h3 { margin: 0; font-size: 1rem; color: var(--fg); }
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: 1.5rem;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .modal-close:hover { color: var(--fg); }
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .result-header { margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid var(--border); }
+        .result-header div { margin: 5px 0; font-size: 0.85rem; }
+        .result-content { margin-top: 10px; }
+        .result-json {
+            background: var(--bg);
+            padding: 15px;
+            overflow-x: auto;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.8rem;
+            white-space: pre-wrap;
+            word-break: break-all;
+            color: var(--success);
+        }
+        .no-result { color: var(--muted); font-style: italic; }
+        .result-error {
+            margin-top: 15px;
+            padding: 10px;
+            background: rgba(255,61,0,0.1);
+            border-left: 3px solid var(--error);
+            color: var(--error);
+            font-size: 0.85rem;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            padding: 15px 25px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            font-size: 0.9rem;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.success { border-color: var(--success); }
+        .toast.error { border-color: var(--error); }
+
+        /* Empty */
+        .empty { padding: 40px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .main { grid-template-columns: 1fr; }
+            .stats { grid-template-columns: repeat(3, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div>
+                <div class="brand">FLEET</div>
+                <div class="brand-sub">OpenClaw 指挥中心 // v1.7.0</div>
+            </div>
+            <div class="header-right">
+                <button class="lang-btn active" data-lang="zh" onclick="setLang('zh')">中文</button>
+                <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+                <div class="status">
+                    <span class="status-dot" id="status-dot"></span>
+                    <span id="status-text">-</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="stats">
+            <div class="stat"><div class="stat-value" id="online-count">-</div><div class="stat-label" data-i18n="online">在线</div></div>
+            <div class="stat"><div class="stat-value" id="offline-count">-</div><div class="stat-label" data-i18n="offline">离线</div></div>
+            <div class="stat"><div class="stat-value" id="busy-count">-</div><div class="stat-label" data-i18n="busy">忙碌</div></div>
+            <div class="stat"><div class="stat-value" id="memory-count">-</div><div class="stat-label" data-i18n="memories">记忆</div></div>
+            <div class="stat"><div class="stat-value" id="task-count">-</div><div class="stat-label" data-i18n="tasks">任务</div></div>
+        </div>
+
+        <div class="main">
+            <div class="sidebar">
+                <div class="sidebar-header" data-i18n="instances">实例</div>
+                <div class="instance-list" id="instance-list">
+                    <div class="empty" data-i18n="loading">加载中...</div>
+                </div>
+            </div>
+
+            <div class="content">
+                <div class="actions">
+                    <div class="actions-title" data-i18n="newTask">新建任务</div>
+                    <textarea class="task-input" id="task-input" data-i18n-placeholder="taskPlaceholder" placeholder="描述你要 OpenClaw 做什么...&#10;例如：审查 auth.ts 文件的安全性"></textarea>
+                    <div class="task-type-row">
+                        <select id="task-type">
+                            <option value="code_review">代码审查</option>
+                            <option value="debugging">调试问题</option>
+                            <option value="architecture">架构设计</option>
+                            <option value="testing">测试编写</option>
+                            <option value="search">搜索分析</option>
+                            <option value="refactor">代码重构</option>
+                            <option value="docs">文档编写</option>
+                            <option value="feishu_send_message">飞书消息</option>
+                        </select>
+                        <span style="color: var(--muted); font-size: 0.8rem;">
+                            <span data-i18n="target">目标</span>: <span id="selected-target" style="color: var(--dispatch);">-</span>
+                        </span>
+                    </div>
+                    <div class="action-row">
+                        <button class="action-btn" onclick="dispatchTask()" data-i18n="dispatch">下发任务</button>
+                        <button class="action-btn accent" onclick="startPUA()" data-i18n="pua">PUA 循环</button>
+                        <button class="action-btn secondary" onclick="refresh()" data-i18n="refresh">刷新</button>
+                    </div>
+                </div>
+
+                <div class="tasks-panel">
+                    <div class="tasks-header">
+                        <span class="tasks-title" data-i18n="recentTasks">最近任务</span>
+                        <button class="refresh-btn" onclick="refresh()" data-i18n="refresh">刷新</button>
+                    </div>
+                    <div class="tasks-list" id="tasks-list">
+                        <div class="empty" data-i18n="loading">加载中...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const API = window.location.origin;
+        let currentLang = localStorage.getItem('fleet-lang') || 'zh';
+        let instances = [];
+        let selectedInstance = null;
+
+        const i18n = {
+            zh: {
+                online: '在线', offline: '离线', busy: '忙碌', memories: '记忆', tasks: '任务',
+                instances: '实例', loading: '加载中...', newTask: '新建任务',
+                taskPlaceholder: '描述你要 OpenClaw 做什么...\n例如：审查 auth.ts 文件的安全性',
+                target: '目标', dispatch: '下发任务', pua: 'PUA 循环', refresh: '刷新',
+                recentTasks: '最近任务', noSelection: '请先选择实例', noInput: '请输入任务描述',
+                taskSent: '任务已发送', taskFailed: '任务发送失败', puaSent: 'PUA 循环已启动',
+                connected: '已连接', disconnected: '已断开', nodes: '节点',
+                justNow: '刚刚', minAgo: '分钟前', hourAgo: '小时前',
+                clickToView: '点击查看结果', noResult: '暂无结果', status: '状态', instance: '实例', loadFailed: '加载失败'
+            },
+            en: {
+                online: 'Online', offline: 'Offline', busy: 'Busy', memories: 'Memories', tasks: 'Tasks',
+                instances: 'Instances', loading: 'Loading...', newTask: 'New Task',
+                taskPlaceholder: 'Describe what you want OpenClaw to do...\nExample: Review auth.ts security',
+                target: 'Target', dispatch: 'Dispatch', pua: 'PUA Loop', refresh: 'Refresh',
+                recentTasks: 'Recent Tasks', noSelection: 'Select an instance first', noInput: 'Enter task description',
+                taskSent: 'Task dispatched', taskFailed: 'Task failed', puaSent: 'PUA loop started',
+                connected: 'Connected', disconnected: 'Disconnected', nodes: 'Nodes',
+                justNow: 'Just now', minAgo: 'm ago', hourAgo: 'h ago',
+                clickToView: 'Click to view', noResult: 'No result', status: 'Status', instance: 'Instance', loadFailed: 'Load failed'
+            }
+        };
+
+        function t(key) { return i18n[currentLang][key] || key; }
+
+        function setLang(lang) {
+            currentLang = lang;
+            localStorage.setItem('fleet-lang', lang);
+            document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+            document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => el.placeholder = t(el.dataset.i18nPlaceholder));
+            renderInstances();
+        }
+
+        async function refresh() {
+            try {
+                const res = await fetch(`${API}/api/dashboard`);
+                const data = await res.json();
+                instances = data.instances || [];
+                renderStats(data.stats);
+                renderInstances();
+                renderTasks(data.recent_tasks || []);
+                updateStatus(true);
+            } catch (e) {
+                updateStatus(false);
+                console.error(e);
+            }
+        }
+
+        function renderStats(stats) {
+            document.getElementById('online-count').textContent = stats?.online_count ?? 0;
+            document.getElementById('offline-count').textContent = stats?.offline_count ?? 0;
+            document.getElementById('busy-count').textContent = stats?.busy_count ?? 0;
+            document.getElementById('memory-count').textContent = stats?.memory_count ?? 0;
+            document.getElementById('task-count').textContent = (stats?.online_count ?? 0) + (stats?.offline_count ?? 0) + (stats?.busy_count ?? 0);
+        }
+
+        function renderInstances() {
+            const list = document.getElementById('instance-list');
+            if (instances.length === 0) {
+                list.innerHTML = '<div class="empty">' + t('loading') + '</div>';
+                return;
+            }
+            list.innerHTML = instances.map(inst => `
+                <div class="instance ${selectedInstance === inst.id ? 'selected' : ''}" onclick="selectInstance('${inst.id}')">
+                    <div class="instance-name">${escapeHtml(inst.name || inst.id)}</div>
+                    <div class="instance-id">${escapeHtml(inst.id)}</div>
+                    <span class="instance-status ${inst.status}">${inst.status}</span>
+                </div>
+            `).join('');
+
+            // Auto-select first online instance
+            if (!selectedInstance) {
+                const online = instances.find(i => i.status === 'online' || i.status === 'busy');
+                if (online) selectInstance(online.id);
+            }
+        }
+
+        function selectInstance(id) {
+            selectedInstance = id;
+            const inst = instances.find(i => i.id === id);
+            document.getElementById('selected-target').textContent = inst?.name || id;
+            renderInstances();
+        }
+
+        function renderTasks(tasks) {
+            const list = document.getElementById('tasks-list');
+            if (tasks.length === 0) {
+                list.innerHTML = '<div class="empty">-</div>';
+                return;
+            }
+            list.innerHTML = tasks.map(task => {
+                const timeAgo = formatTime(task.created_at);
+                return `
+                    <div class="task clickable" onclick="showTaskResult('${task.id}')">
+                        <div class="task-header">
+                            <span class="task-id">${task.id.slice(0, 12)}...</span>
+                            <span class="task-status ${task.status}">${task.status}</span>
+                        </div>
+                        <div class="task-type">${task.type}</div>
+                        <div class="task-time">${timeAgo} · ${t('clickToView')}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function showTaskResult(taskId) {
+            try {
+                const res = await fetch(`${API}/api/task/${taskId}/subtasks`);
+                const subtasks = await res.json();
+
+                if (!subtasks || subtasks.length === 0) {
+                    toast(t('noResult'), 'error');
+                    return;
+                }
+
+                const subtask = subtasks[0];
+                const resultHtml = subtask.result ?
+                    `<pre class="result-json">${escapeHtml(JSON.stringify(subtask.result, null, 2))}</pre>` :
+                    `<div class="no-result">${t('noResult')}</div>`;
+
+                document.getElementById('modal-title').textContent = `Task: ${taskId.slice(0, 16)}...`;
+                document.getElementById('modal-body').innerHTML = `
+                    <div class="result-header">
+                        <div><strong>${t('status')}:</strong> <span class="task-status ${subtask.status}">${subtask.status}</span></div>
+                        <div><strong>${t('instance')}:</strong> ${subtask.instance_id}</div>
+                    </div>
+                    <div class="result-content">
+                        ${resultHtml}
+                    </div>
+                    ${subtask.error ? `<div class="result-error">${escapeHtml(subtask.error)}</div>` : ''}
+                `;
+                document.getElementById('modal').classList.add('show');
+            } catch (e) {
+                toast(t('loadFailed'), 'error');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('show');
+        }
+
+        function formatTime(iso) {
+            if (!iso) return '-';
+            // API returns UTC without 'Z', add it for correct parsing
+            const utcIso = iso.endsWith('Z') ? iso : iso + 'Z';
+            const d = new Date(utcIso);
+            const diff = Date.now() - d;
+            if (diff < 60000) return t('justNow');
+            if (diff < 3600000) return Math.floor(diff / 60000) + t('minAgo');
+            if (diff < 86400000) return Math.floor(diff / 3600000) + t('hourAgo');
+            return d.toLocaleDateString();
+        }
+
+        function updateStatus(connected) {
+            document.getElementById('status-dot').className = 'status-dot ' + (connected ? 'online' : 'offline');
+            document.getElementById('status-text').textContent = connected ? t('connected') : t('disconnected');
+        }
+
+        async function dispatchTask() {
+            if (!selectedInstance) { toast(t('noSelection'), 'error'); return; }
+            const input = document.getElementById('task-input').value.trim();
+            if (!input) { toast(t('noInput'), 'error'); return; }
+
+            const type = document.getElementById('task-type').value;
+            try {
+                const res = await fetch(`${API}/api/task/submit`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type,
+                        payload: { description: input },
+                        priority: 5,
+                        target_instances: [selectedInstance]
+                    })
+                });
+                const data = await res.json();
+                if (data.task_id) {
+                    toast(t('taskSent') + ': ' + data.task_id.slice(0, 10), 'success');
+                    document.getElementById('task-input').value = '';
+                    setTimeout(refresh, 2000);
+                } else {
+                    toast(t('taskFailed'), 'error');
+                }
+            } catch (e) {
+                toast(t('taskFailed'), 'error');
+            }
+        }
+
+        async function startPUA() {
+            if (!selectedInstance) { toast(t('noSelection'), 'error'); return; }
+            const input = document.getElementById('task-input').value.trim();
+            if (!input) { toast(t('noInput'), 'error'); return; }
+
+            const type = document.getElementById('task-type').value;
+            try {
+                const res = await fetch(`${API}/api/pua/start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        base_task: { type, payload: { description: input } },
+                        max_duration: 30,
+                        no_improvement_threshold: 3
+                    })
+                });
+                const data = await res.json();
+                if (data.pua_id) {
+                    toast(t('puaSent') + ': ' + data.pua_id.slice(0, 12), 'success');
+                    setTimeout(refresh, 2000);
+                }
+            } catch (e) {
+                toast(t('taskFailed'), 'error');
+            }
+        }
+
+        function toast(msg, type = 'success') {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.className = 'toast ' + type + ' show';
+            setTimeout(() => el.classList.remove('show'), 3000);
+        }
+
+        function escapeHtml(str) {
+            if (typeof str !== 'string') return str;
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            setLang(currentLang);
+            refresh();
+            setInterval(refresh, 10000); // Auto refresh every 10s
+        });
+    </script>
+
+    <!-- Modal for task results -->
+    <div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Task Result</h3>
+                <button class="modal-close" onclick="closeModal()">×</button>
+            </div>
+            <div id="modal-body" class="modal-body"></div>
+        </div>
+    </div>
+</body>
+</html>

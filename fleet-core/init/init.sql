@@ -1,5 +1,7 @@
 -- OpenClaw Fleet Database Init
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pg_trgm";      -- 全文搜索（支持中文）
+CREATE EXTENSION IF NOT EXISTS "vector";       -- 向量搜索
 
 -- Instances table (use VARCHAR to match SQLAlchemy model)
 CREATE TABLE IF NOT EXISTS instances (
@@ -15,8 +17,34 @@ CREATE TABLE IF NOT EXISTS instances (
     current_load INTEGER DEFAULT 0,
     last_heartbeat TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    -- 身份信息字段
+    owner VARCHAR(128),
+    environment VARCHAR(32),
+    project VARCHAR(128),
+    description TEXT,
+    location VARCHAR(64)
 );
+
+-- 如果表已存在，添加新列
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'instances' AND column_name = 'owner') THEN
+        ALTER TABLE instances ADD COLUMN owner VARCHAR(128);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'instances' AND column_name = 'environment') THEN
+        ALTER TABLE instances ADD COLUMN environment VARCHAR(32);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'instances' AND column_name = 'project') THEN
+        ALTER TABLE instances ADD COLUMN project VARCHAR(128);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'instances' AND column_name = 'description') THEN
+        ALTER TABLE instances ADD COLUMN description TEXT;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'instances' AND column_name = 'location') THEN
+        ALTER TABLE instances ADD COLUMN location VARCHAR(64);
+    END IF;
+END $$;
 
 -- Instance tokens (pre-allocated)
 CREATE TABLE IF NOT EXISTS instance_tokens (
@@ -64,9 +92,23 @@ CREATE TABLE IF NOT EXISTS memories (
     task_id VARCHAR(64),
     memory_type VARCHAR(32) NOT NULL,
     content TEXT NOT NULL,
+    content_tsvector TSVECTOR,                    -- 全文搜索向量
+    embedding vector(1536),                       -- OpenAI ada-002 维度
     tags JSONB DEFAULT '[]',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 触发器：自动更新 content_tsvector
+CREATE OR REPLACE FUNCTION update_content_tsvector() RETURNS trigger AS $$
+BEGIN
+    NEW.content_tsvector := to_tsvector('simple', COALESCE(NEW.content, ''));
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_memories_tsvector
+BEFORE INSERT OR UPDATE ON memories
+FOR EACH ROW EXECUTE FUNCTION update_content_tsvector();
 
 -- Heartbeat logs
 CREATE TABLE IF NOT EXISTS heartbeat_logs (
@@ -87,3 +129,10 @@ CREATE INDEX IF NOT EXISTS idx_subtasks_instance_id ON subtasks(instance_id);
 CREATE INDEX IF NOT EXISTS idx_memories_type ON memories(memory_type);
 CREATE INDEX IF NOT EXISTS idx_memories_instance_id ON memories(instance_id);
 CREATE INDEX IF NOT EXISTS idx_heartbeat_instance_id ON heartbeat_logs(instance_id);
+
+-- 全文搜索索引
+CREATE INDEX IF NOT EXISTS idx_memories_content_trgm ON memories USING gin(content gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_memories_content_tsvector ON memories USING gin(content_tsvector);
+
+-- 向量搜索索引 (HNSW, 适合高维向量)
+CREATE INDEX IF NOT EXISTS idx_memories_embedding ON memories USING hnsw(embedding vector_cosine_ops);

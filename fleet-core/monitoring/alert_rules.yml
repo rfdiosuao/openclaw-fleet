@@ -1,0 +1,47 @@
+groups:
+  - name: fleet_alerts
+    rules:
+      - alert: InstanceDown
+        expr: fleet_instances_online < 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "所有实例离线"
+          description: "没有在线实例，集群不可用"
+
+      - alert: HighOfflineInstances
+        expr: fleet_instances_offline / fleet_instances_total > 0.3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "大量实例离线"
+          description: "超过 30% 实例离线"
+
+      - alert: HighLoad
+        expr: fleet_load_current / fleet_capacity_total > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "集群负载过高"
+          description: "集群负载超过 80%"
+
+      - alert: TaskFailures
+        expr: rate(fleet_tasks_failed[5m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "任务失败率过高"
+          description: "最近 5 分钟任务失败率超过阈值"
+
+      - alert: FleetCoreDown
+        expr: up{job="fleet-core"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Fleet Core 不可达"
+          description: "Fleet Core API 无响应"
