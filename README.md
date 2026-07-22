@@ -1,3 +1,5 @@
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+
 # OpenClaw 多实例协同系统需求方案 v2.0
 
 > **当前实现状态**: 核心基础设施已部署，入口网关已配置 SSL，监控系统已上线
